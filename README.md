@@ -1,26 +1,28 @@
-# ColetaAI — Módulo de Inteligência Artificial
+# ColetaAI — Módulo de Inteligência Artificial & Integração Back-end
 
-Módulo de inteligência artificial do projeto **Coleta Certa**, responsável por analisar imagens e auxiliar na validação de solicitações de coleta de resíduos.
+Módulo de inteligência artificial e back-end de integração do projeto **Coleta Certa**, responsável por analisar imagens e validar solicitações de coleta de resíduos.
 
-O objetivo é identificar se uma imagem apresenta resíduos descartados em ambientes externos, contribuindo para a identificação de locais que necessitam de coleta.
+O objetivo é identificar se uma imagem apresenta resíduos descartados em ambientes externos, aplicando regras de confiança mínima para aprovar ou rejeitar solicitações de coleta automaticamente.
 
 ---
 
 ## Tecnologias utilizadas
 
-| Tecnologia   | Finalidade                                        |
-| ------------ | ------------------------------------------------- |
-| Python 3.12+ | Linguagem principal                               |
-| PyTorch      | Treinamento e execução do modelo                  |
-| Torchvision  | Modelos pré-treinados e transformações de imagens |
-| OpenCV       | Processamento de imagens                          |
-| Pillow       | Manipulação de imagens                            |
-| NumPy        | Operações numéricas                               |
-| Matplotlib   | Visualização de dados                             |
-| Scikit-learn | Métricas e avaliação do modelo                    |
-| FastAPI      | API de inferência                                 |
-| Uvicorn      | Servidor da API                                   |
-| Jupyter      | Experimentação e desenvolvimento                  |
+| Tecnologia          | Finalidade                                                        |
+| ------------------- | ----------------------------------------------------------------- |
+| Python 3.12+        | Linguagem principal do módulo de IA                               |
+| PyTorch             | Treinamento e execução do modelo                                  |
+| Torchvision         | Modelos pré-treinados e transformações de imagens                 |
+| OpenCV              | Processamento de imagens                                          |
+| Pillow              | Manipulação de imagens                                            |
+| NumPy               | Operações numéricas                                               |
+| Matplotlib          | Visualização de dados                                             |
+| Scikit-learn        | Métricas e avaliação do modelo                                    |
+| FastAPI             | API de inferência (porta `8000`)                                  |
+| Uvicorn             | Servidor ASGI da API Python                                       |
+| Node.js + Express 5 | Back-end principal e orquestração das solicitações (porta `3000`) |
+| Multer + Axios      | Upload em memória e comunicação HTTP entre Node.js e Python       |
+| Jupyter             | Experimentação e desenvolvimento                                  |
 
 ---
 
@@ -87,6 +89,21 @@ ColetaAI/
 │   ├── main.py           # rotas da API (FastAPI)
 │   └── modelo.py         # carregamento do modelo e inferência
 │
+├── backend/              # Back-end principal em Node.js (Express)
+│   ├── src/
+│   │   ├── config/
+│   │   │   └── upload.js              # configuração do Multer (limite 10 MB)
+│   │   ├── controllers/
+│   │   │   └── solicitacaoController.js # orquestra upload e retorno HTTP
+│   │   ├── routes/
+│   │   │   └── solicitacaoRoutes.js   # rota POST /api/solicitacoes
+│   │   ├── services/
+│   │   │   └── iaService.js           # integração HTTP + regra score >= 0.70
+│   │   └── server.js                  # servidor Express na porta 3000
+│   ├── .env                           # variáveis de ambiente (não vai para o Git)
+│   ├── package.json
+│   └── package-lock.json
+│
 ├── data/                 # não vai para o Git
 │   ├── TACO/
 │   ├── TACO_previews/
@@ -116,20 +133,22 @@ ColetaAI/
 
 ### Principais arquivos
 
-| Arquivo                       | Responsabilidade                                                                           |
-| ----------------------------- | ------------------------------------------------------------------------------------------ |
-| `api/main.py`                 | Define as rotas da API (`/`, `/health` e `/validar-foto`).                                 |
-| `api/imagem.py`               | Valida a imagem recebida (formato, tamanho, integridade) e a converte em tensor.           |
-| `api/modelo.py`               | Carrega o modelo treinado na inicialização da API e executa a inferência.                  |
-| `classificacoes_final.csv`    | Registra a classificação das imagens utilizadas no projeto.                                |
-| `preparar_dataset.py`         | Organiza as imagens classificadas e separa os conjuntos de treinamento, validação e teste. |
-| `treinar.py`                  | Executa o treinamento da MobileNetV3 Small.                                                |
-| `avaliar.py`                  | Avalia o modelo utilizando o conjunto de teste e apresenta as métricas.                    |
-| `testar_imagem.py`            | Permite testar a classificação de uma imagem individual, sem a API.                        |
-| `src/inspect_dataset.py`      | Script auxiliar para inspeção do dataset TACO.                                             |
-| `src/inspect_wasteinsight.py` | Script auxiliar para inspeção do WasteInsight.                                             |
-| `src/preview_dataset.py`      | Gera prévias visuais do TACO.                                                              |
-| `src/preview_wasteinsight.py` | Gera prévias visuais do WasteInsight.                                                      |
+| Arquivo                                          | Responsabilidade                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `api/main.py`                                    | Define as rotas da API Python (`/`, `/health` e `/validar-foto`).                          |
+| `api/imagem.py`                                  | Valida a imagem recebida (formato, tamanho, integridade) e a converte em tensor.           |
+| `api/modelo.py`                                  | Carrega o modelo treinado na inicialização da API e executa a inferência.                  |
+| `backend/src/services/iaService.js`              | Envia a imagem para a API Python e aplica o limiar mínimo de confiança (`score >= 0.70`).  |
+| `backend/src/controllers/solicitacaoController.js` | Aprova (`201`) ou rejeita (`422`) a solicitação de coleta com base na análise da IA.     |
+| `classificacoes_final.csv`                       | Registra a classificação das imagens utilizadas no projeto.                                |
+| `preparar_dataset.py`                            | Organiza as imagens classificadas e separa os conjuntos de treinamento, validação e teste. |
+| `treinar.py`                                     | Executa o treinamento da MobileNetV3 Small.                                                |
+| `avaliar.py`                                     | Avalia o modelo utilizando o conjunto de teste e apresenta as métricas.                    |
+| `testar_imagem.py`                               | Permite testar a classificação de uma imagem individual, sem a API.                        |
+| `src/inspect_dataset.py`                         | Script auxiliar para inspeção do dataset TACO.                                             |
+| `src/inspect_wasteinsight.py`                    | Script auxiliar para inspeção do WasteInsight.                                             |
+| `src/preview_dataset.py`                         | Gera prévias visuais do TACO.                                                              |
+| `src/preview_wasteinsight.py`                    | Gera prévias visuais do WasteInsight.                                                      |
 
 ---
 
@@ -138,6 +157,7 @@ ColetaAI/
 ### 1. Pré-requisitos
 
 - **Python 3.12 ou superior.** Em versões mais antigas (como 3.11), o `pip install` falha, porque o `requirements.txt` usa pacotes que exigem Python 3.12+.
+- **Node.js 18 ou superior** (para o back-end principal na pasta `backend/`).
 - Git.
 - Um editor de código, como Visual Studio Code.
 
@@ -145,29 +165,16 @@ ColetaAI/
 
 ```bash
 git clone URL_DO_REPOSITORIO
-```
-
-Entre na pasta do projeto:
-
-```bash
 cd ColetaAI
 ```
 
-### 3. Criar o ambiente virtual
+### 3. Configurar o ambiente Python (IA)
+
+Crie e ative o ambiente virtual na raiz `ColetaAI`:
 
 ```bash
 python -m venv venv
 ```
-
-No Windows, se houver mais de uma versão do Python instalada, escolha a 3.12 ou superior:
-
-```powershell
-py -3.12 -m venv venv
-```
-
-> Crie o ambiente dentro da pasta `ColetaAI`. Se a pasta estiver dentro de outro projeto, desative o ambiente virtual do outro projeto antes (`deactivate`), para não misturar as dependências.
-
-### 4. Ativar o ambiente virtual
 
 Windows:
 
@@ -181,26 +188,35 @@ Linux/macOS:
 source venv/bin/activate
 ```
 
-Após a ativação, o terminal deverá mostrar `(venv)`. Confira a versão do Python com:
-
-```bash
-python --version
-```
-
-### 5. Instalar as dependências
+Instale as dependências Python:
 
 ```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-A instalação do PyTorch pode demorar alguns minutos.
+### 4. Configurar o ambiente Node.js (Back-end Principal)
+
+Entre na pasta `backend`, instale as dependências e crie o arquivo `.env`:
+
+```bash
+cd backend
+npm install
+```
+
+Crie o arquivo `backend/.env` com as seguintes variáveis:
+
+```env
+PORT=3000
+IA_API_URL=http://localhost:8000
+CONFIDENCE_THRESHOLD=0.70
+```
 
 ---
 
-## Executar a API de inferência
+## Executar os serviços e testar imagens
 
-A API recebe uma imagem, valida o arquivo, aplica as mesmas transformações usadas no treinamento, executa o modelo MobileNetV3 Small e retorna a classificação com as probabilidades.
+Para testar o fluxo completo da aplicação, mantenha **dois terminais abertos** simultaneamente (um para a API Python e outro para o servidor Node.js).
 
 ### 1. Coloque o modelo treinado na raiz do projeto
 
@@ -210,40 +226,100 @@ O arquivo do modelo **não vem pelo Git** (arquivos `.pth` são ignorados). Ele 
 ColetaAI/mobilenetv3_coletacerta.pth
 ```
 
-Há duas formas de obtê-lo:
+### 2. Terminal 1 — Subir a API Python (Porta 8000)
 
-- Pedir o arquivo para quem já treinou o modelo e copiá-lo para a raiz do projeto.
-- Gerar com `python treinar.py` (veja a seção de treinamento). O script salva o modelo em `models/mobilenetv3_coletacerta.pth`, então copie o arquivo gerado para a raiz do projeto.
-
-Sem esse arquivo, a API **não inicia** e mostra `FileNotFoundError: ... mobilenetv3_coletacerta.pth`, porque o modelo é carregado durante a inicialização.
-
-### 2. Suba a API
-
-Na pasta `ColetaAI`, com o ambiente virtual ativo:
+Na raiz `ColetaAI`, com `(venv)` ativo:
 
 ```bash
 python -m uvicorn api.main:app --reload
 ```
 
-Também é possível rodar `python api/main.py`.
+Quando aparecer `Application startup complete.`, a API de IA estará online em `http://localhost:8000`.
 
-Quando aparecer `Application startup complete.`, a API está no ar em `http://localhost:8000`. Deixe o terminal aberto. Para parar, use `Ctrl+C`.
+### 3. Terminal 2 — Subir o Back-end Node.js (Porta 3000)
 
-### 3. Teste pelo Swagger
-
-1. Abra `http://localhost:8000/docs` no navegador.
-2. Clique em **POST /validar-foto** e depois em **Try it out**.
-3. Em **imagem**, clique em **Escolher arquivo** e selecione uma foto (JPEG, PNG ou WebP, até 10 MB).
-4. Clique em **Execute**.
-5. O resultado aparece em **Response body**.
-
-Pelo terminal (no PowerShell use `curl.exe`):
+Na pasta `ColetaAI/backend`:
 
 ```bash
-curl -X POST http://localhost:8000/validar-foto -F "imagem=@caminho/da/foto.jpg"
+npm run dev
 ```
 
-### Rotas
+Quando aparecer `Servidor Coleta Certa rodando em http://localhost:3000`, o back-end principal estará pronto para receber requisições.
+
+---
+
+### 4. Como testar o envio de imagens
+
+#### Opção A: Testar o fluxo completo (Node.js → API Python + Regra de Negócio)
+
+Envia a imagem para o back-end principal (`POST /api/solicitacoes`), que consulta a IA e aplica o limiar mínimo de confiança (`score >= 0.70`) para aprovar ou rejeitar o pedido.
+
+No terminal (Windows CMD / PowerShell use `curl.exe`):
+
+```bash
+curl.exe -X POST http://localhost:3000/api/solicitacoes -F "imagem=@C:\caminho\para\sua_foto.jpg" -F "endereco=Rua Exemplo, 123 - Paulista/PE"
+```
+
+*Dica: Se o terminal já estiver aberto na mesma pasta da foto, basta passar `@sua_foto.jpg`.*
+
+- **Exemplo de retorno aprovado (HTTP `201`):**
+
+```json
+{
+  "mensagem": "Solicitação de coleta aprovada e criada com sucesso!",
+  "solicitacao": {
+    "id": 1732640000000,
+    "status": "APROVADA",
+    "endereco": "Rua Exemplo, 123 - Paulista/PE",
+    "imagemOriginal": "foto_lixo.jpg",
+    "analiseIA": {
+      "classificacao": "valida",
+      "confiancaAplicada": 0.9412,
+      "limiarMinimo": 0.7,
+      "probabilidades": {
+        "invalida": 0.0588,
+        "valida": 0.9412
+      }
+    }
+  }
+}
+```
+
+- **Exemplo de retorno rejeitado (HTTP `422`):**
+
+```json
+{
+  "mensagem": "Solicitação de coleta rejeitada na validação automática.",
+  "status": "REJEITADA",
+  "motivo": "A imagem enviada não apresenta resíduos válidos para solicitação de coleta.",
+  "analiseIA": {
+    "classificacao": "invalida",
+    "confiancaAplicada": 0.9314,
+    "limiarMinimo": 0.7,
+    "probabilidades": {
+      "invalida": 0.9314,
+      "valida": 0.0686
+    }
+  }
+}
+```
+
+#### Opção B: Testar diretamente na API Python (Swagger ou Terminal)
+
+**Pelo navegador (Swagger):**
+1. Abra `http://localhost:8000/docs`.
+2. Clique em **POST /validar-foto** → **Try it out**.
+3. Em **imagem**, selecione uma foto (JPEG, PNG ou WebP, até 10 MB) e clique em **Execute**.
+
+**Pelo terminal:**
+
+```bash
+curl.exe -X POST http://localhost:8000/validar-foto -F "imagem=@C:\caminho\para\sua_foto.jpg"
+```
+
+---
+
+### Rotas da API Python (`http://localhost:8000`)
 
 | Método | Rota            | Descrição                                                                               |
 | ------ | --------------- | --------------------------------------------------------------------------------------- |
@@ -251,39 +327,23 @@ curl -X POST http://localhost:8000/validar-foto -F "imagem=@caminho/da/foto.jpg"
 | GET    | `/health`       | Verificação de integridade.                                                             |
 | POST   | `/validar-foto` | Recebe uma imagem (campo multipart `imagem`), valida, classifica e retorna o resultado. |
 
-A rota `/validar-foto` só aceita `POST`. Abrir o endereço direto no navegador mostra `Method Not Allowed`, o que é esperado.
+### Rotas do Back-end Node.js (`http://localhost:3000`)
 
-### Exemplo de resposta (200)
-
-```json
-{
-  "status": "recebida",
-  "arquivo": "foto.jpg",
-  "formato": "JPEG",
-  "largura": 1280,
-  "altura": 720,
-  "tamanho_bytes": 123775,
-  "tensor": [1, 3, 224, 224],
-  "classificacao": "valida",
-  "probabilidades": {
-    "invalida": 0.0123,
-    "valida": 0.9877
-  }
-}
-```
-
-- `classificacao`: classe com maior probabilidade (`valida` ou `invalida`).
-- `probabilidades`: probabilidade de cada classe, entre 0 e 1.
+| Método | Rota                | Descrição                                                                                  |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------ |
+| GET    | `/health`           | Verifica status do servidor Node.js e URL configurada da API de IA.                        |
+| POST   | `/api/solicitacoes` | Recebe `imagem` + dados do local, valida via IA (`score >= 0.70`) e aprova/rejeita pedido. |
 
 ### Respostas de erro
 
-| Situação                        | Código | Resposta                                                     |
-| ------------------------------- | -----: | ------------------------------------------------------------ |
-| Arquivo vazio                   |    400 | `Arquivo vazio.`                                             |
-| Imagem corrompida ou incompleta |    400 | `Imagem corrompida ou incompleta.`                           |
-| Acima de 10 MB                  |    413 | `Arquivo excede o tamanho máximo de 10 MB.`                  |
-| Formato não suportado           |    415 | `Formato não suportado. Envie uma imagem JPEG, PNG ou WebP.` |
-| Requisição sem arquivo          |    422 | Validação padrão do FastAPI.                                 |
+| Situação                        | Código | Resposta                                                                       |
+| ------------------------------- | -----: | ------------------------------------------------------------------------------ |
+| Arquivo vazio                   |    400 | `Arquivo vazio.`                                                               |
+| Imagem corrompida ou incompleta |    400 | `Imagem corrompida ou incompleta.`                                             |
+| Acima de 10 MB                  |    413 | `Arquivo excede o tamanho máximo de 10 MB.`                                    |
+| Formato não suportado           |    415 | `Formato não suportado. Envie uma imagem JPEG, PNG ou WebP.`                   |
+| Solicitação rejeitada pela IA   |    422 | `Solicitação de coleta rejeitada na validação automática.`                     |
+| API de IA indisponível          |    503 | `O serviço de Inteligência Artificial (ColetaAI) está indisponível no momento.` |
 
 ### Problemas comuns
 
@@ -293,7 +353,7 @@ A rota `/validar-foto` só aceita `POST`. Abrir o endereço direto no navegador 
 | `ModuleNotFoundError: No module named 'api'`        | O comando não foi executado dentro da pasta `ColetaAI`.                     |
 | `No module named 'torch'` (ou `fastapi`)            | O ambiente virtual não está ativo ou as dependências não foram instaladas.  |
 | `pip install` falha com `numpy==2.5.4`              | O Python é anterior ao 3.12. Recrie o ambiente com Python 3.12 ou superior. |
-| A página `/docs` não abre                           | A API não está rodando. Veja o terminal onde o `uvicorn` foi iniciado.      |
+| Status `503` ao chamar `/api/solicitacoes`          | O servidor Python (porta `8000`) não está rodando em segundo plano.         |
 
 ---
 
@@ -368,9 +428,9 @@ A avaliação deve ser executada após o treinamento e a geração do arquivo do
 
 ---
 
-## Testar uma imagem individual
+## Testar uma imagem individual (sem API)
 
-Para testar uma imagem utilizando o modelo treinado, sem usar a API:
+Para testar uma imagem utilizando o modelo treinado diretamente via script Python:
 
 ```bash
 python testar_imagem.py
@@ -390,20 +450,18 @@ O resultado apresenta a classe prevista pelo modelo e as probabilidades correspo
 
 ## Observações importantes
 
-- A pasta `data/` é ignorada pelo Git para evitar o envio das bases de imagens e dos conjuntos processados.
-- Os arquivos de pesos `.pth` também são ignorados pelo Git. **Não faça commit do modelo.**
+- As pastas `data/` e `node_modules/`, os arquivos `.env` e os pesos `.pth` são ignorados pelo Git. **Não faça commit desses arquivos.**
 - O modelo treinado precisa ser gerado localmente por meio do script `treinar.py` ou disponibilizado separadamente.
-- Para executar o treinamento em uma nova instalação, é necessário obter as bases de dados e preparar o conjunto processado.
 - A API carrega o modelo uma única vez, na inicialização. Se o arquivo do modelo for trocado, reinicie a API.
 
 ---
 
 ## Próximas etapas
 
-- Integrar a API ao back-end principal do Coleta Certa.
-- Realizar testes de comunicação entre os serviços.
+- Persistir as solicitações aprovadas e rejeitadas no banco de dados PostgreSQL.
+- Implementar listagem (`GET /api/solicitacoes`) para o painel administrativo/coletor.
 - Avaliar a inclusão de uma terceira categoria para imagens inconclusivas.
 
 ---
 
-**ColetaAI — Módulo de Inteligência Artificial do Coleta Certa.**
+**ColetaAI — Módulo de Inteligência Artificial e Integração do Coleta Certa.**
