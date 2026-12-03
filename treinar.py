@@ -1,128 +1,67 @@
+import random
+from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
-from torchvision import datasets, transforms, models
+from torchvision import datasets, models
 from torchvision.models import MobileNet_V3_Small_Weights
-from pathlib import Path
 
-# Configurações
+from preprocessamento import TRANSFORM_TREINO, TRANSFORM_VAL, carregar_imagem
+
+SEED = 42
+random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED)
+
 BASE = Path("data/processado")
-EPOCAS = 10
+EPOCAS = 12
 BATCH_SIZE = 16
 DISPOSITIVO = torch.device("cpu")
+TRANSF = {"treino": TRANSFORM_TREINO, "validacao": TRANSFORM_VAL}
 
-# Preparação das imagens
-transformacoes = {
-    "treino": transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.RandomHorizontalFlip(),
-        transforms.RandomRotation(10),
-        transforms.ToTensor(),
-        transforms.Normalize(
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225]
-        )
-    ]),
-    "validacao": transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.ToTensor(),
-        transforms.Normalize(
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225]
-        )
-    ])
-}
+imagens_ds = {f: datasets.ImageFolder(BASE / f, transform=t, loader=carregar_imagem)
+              for f, t in TRANSF.items()}
+carregadores = {f: DataLoader(ds, batch_size=BATCH_SIZE, shuffle=(f == "treino"), num_workers=0)
+                for f, ds in imagens_ds.items()}
+print("Classes:", imagens_ds["treino"].classes)
 
-# Carregar datasets
-datasets_imagens = {
-    fase: datasets.ImageFolder(
-        BASE / fase,
-        transform=transformacoes[fase]
-    )
-    for fase in ["treino", "validacao"]
-}
-
-carregadores = {
-    fase: DataLoader(
-        datasets_imagens[fase],
-        batch_size=BATCH_SIZE,
-        shuffle=(fase == "treino"),
-        num_workers=0
-    )
-    for fase in ["treino", "validacao"]
-}
-
-print("Classes:", datasets_imagens["treino"].classes)
-
-# Modelo MobileNetV3
-modelo = models.mobilenet_v3_small(
-    weights=MobileNet_V3_Small_Weights.DEFAULT
-)
-
-modelo.classifier[3] = nn.Linear(
-    modelo.classifier[3].in_features,
-    2
-)
-
+modelo = models.mobilenet_v3_small(weights=MobileNet_V3_Small_Weights.DEFAULT)
+modelo.classifier[3] = nn.Linear(modelo.classifier[3].in_features, 2)
 modelo = modelo.to(DISPOSITIVO)
 
 criterio = nn.CrossEntropyLoss()
-otimizador = torch.optim.Adam(
-    modelo.parameters(),
-    lr=0.0001
-)
+otimizador = torch.optim.AdamW(modelo.parameters(), lr=1e-4, weight_decay=1e-2)
 
-# Treinamento
-melhor_acuracia = 0.0
+melhor_perda = float("inf")
 Path("models").mkdir(exist_ok=True)
 
 for epoca in range(EPOCAS):
     print(f"\nÉpoca {epoca + 1}/{EPOCAS}")
-
-    for fase in ["treino", "validacao"]:
+    for fase in ("treino", "validacao"):
         modelo.train() if fase == "treino" else modelo.eval()
-
-        perda_total = 0.0
-        acertos = 0
-        total = 0
-
+        perda_total = acertos = total = 0
         with torch.set_grad_enabled(fase == "treino"):
-            for imagens, rotulos in carregadores[fase]:
-                imagens = imagens.to(DISPOSITIVO)
-                rotulos = rotulos.to(DISPOSITIVO)
-
+            for imgs, rots in carregadores[fase]:
+                imgs, rots = imgs.to(DISPOSITIVO), rots.to(DISPOSITIVO)
                 if fase == "treino":
                     otimizador.zero_grad()
-
-                saidas = modelo(imagens)
-                perda = criterio(saidas, rotulos)
-
+                saidas = modelo(imgs)
+                perda = criterio(saidas, rots)
                 if fase == "treino":
                     perda.backward()
                     otimizador.step()
+                perda_total += perda.item() * imgs.size(0)
+                acertos += (saidas.argmax(1) == rots).sum().item()
+                total += rots.size(0)
+        perda_media, acc = perda_total / total, acertos / total
+        print(f"{fase.capitalize()} - Perda: {perda_media:.4f} | Acurácia: {acc:.2%}")
+        # Escolhe o checkpoint pela menor perda de validação (mais estável que acurácia em ~100 imagens)
+        if fase == "validacao" and perda_media < melhor_perda:
+            melhor_perda = perda_media
+            torch.save({"modelo": modelo.state_dict(),
+                        "classes": imagens_ds["treino"].classes},
+                       "models/mobilenetv3_coletacerta.pth")
+            print("  -> checkpoint salvo")
 
-                perda_total += perda.item() * imagens.size(0)
-                previsoes = saidas.argmax(dim=1)
-                acertos += (previsoes == rotulos).sum().item()
-                total += rotulos.size(0)
-
-        perda_media = perda_total / total
-        acuracia = acertos / total
-
-        print(
-            f"{fase.capitalize()} - "
-            f"Perda: {perda_media:.4f} | "
-            f"Acurácia: {acuracia:.2%}"
-        )
-
-        if fase == "validacao" and acuracia > melhor_acuracia:
-            melhor_acuracia = acuracia
-            torch.save({
-                "modelo": modelo.state_dict(),
-                "classes": datasets_imagens["treino"].classes
-            }, "models/mobilenetv3_coletacerta.pth")
-
-print("\nTreinamento concluído!")
-print(f"Melhor acurácia de validação: {melhor_acuracia:.2%}")
-print("Modelo salvo em models/mobilenetv3_coletacerta.pth")
+print(f"\nTreinamento concluído. Melhor perda de validação: {melhor_perda:.4f}")
+print("Modelo em models/mobilenetv3_coletacerta.pth")
