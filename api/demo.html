@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Coleta AI</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        background: #e9efec;
+        color: #16211c;
+        line-height: 1.5;
+      }
+      main {
+        max-width: 440px;
+        margin: 0 auto;
+        padding: 32px 16px;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin: 0 0 4px;
+      }
+      p {
+        margin: 0 0 16px;
+        color: #5b6a63;
+      }
+      input,
+      button {
+        width: 100%;
+        font: inherit;
+        padding: 11px;
+        border-radius: 8px;
+        border: 1px solid #c5d1cb;
+        background: #fff;
+      }
+      button {
+        background: #1f6f4a;
+        color: #fff;
+        border: 0;
+        font-weight: 600;
+        margin-top: 12px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+      input:focus-visible,
+      button:focus-visible {
+        outline: 3px solid #7fc4a3;
+        outline-offset: 1px;
+      }
+      #prev {
+        display: none;
+        width: 100%;
+        border-radius: 8px;
+        margin-top: 12px;
+      }
+      #res {
+        display: none;
+        margin-top: 16px;
+        padding: 14px 16px;
+        background: #fff;
+        border-left: 6px solid;
+      }
+      #res.sim {
+        border-color: #1f6f4a;
+      }
+      #res.nao {
+        border-color: #b3261e;
+      }
+      #res b {
+        font-size: 1.2rem;
+      }
+      .barra {
+        height: 8px;
+        background: #e9efec;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      .barra i {
+        display: block;
+        height: 100%;
+        background: #1f6f4a;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Coleta AI</h1>
+      <p>Escolha uma imagem e veja se a IA reconhece lixo.</p>
+      <input id="foto" type="file" accept="image/*" aria-label="Imagem" />
+      <img id="prev" alt="Prévia da imagem" />
+      <button id="enviar" type="button">Analisar imagem</button>
+      <div id="res" role="status"></div>
+    </main>
+    <script>
+      const $ = (s) => document.querySelector(s);
+      $("#foto").onchange = (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        $("#prev").src = URL.createObjectURL(f);
+        $("#prev").style.display = "block";
+        $("#res").style.display = "none";
+      };
+      $("#enviar").onclick = async () => {
+        const f = $("#foto").files[0];
+        if (!f) return alert("Escolha uma imagem primeiro.");
+        const fd = new FormData();
+        fd.append("imagem", f);
+        const b = $("#enviar");
+        b.disabled = true;
+        b.textContent = "Analisando...";
+        const el = $("#res");
+        el.style.display = "block";
+        el.replaceChildren();
+        try {
+          const r = await fetch("/validar-foto", { method: "POST", body: fd });
+          const d = await r.json();
+          if (!r.ok) {
+            el.className = "nao";
+            el.textContent = d.detail || "Erro ao analisar a imagem.";
+          } else {
+            const lixo = d.classificacao === "valida";
+            const p = d.probabilidades[d.classificacao];
+            el.className = lixo ? "sim" : "nao";
+            const t = document.createElement("b");
+            t.textContent = lixo ? "É lixo" : "Não é lixo";
+            const s = document.createElement("div");
+            s.textContent = "Confiança: " + (p * 100).toFixed(1) + "%";
+            const barra = document.createElement("div");
+            barra.className = "barra";
+            const i = document.createElement("i");
+            i.style.width = p * 100 + "%";
+            barra.append(i);
+            el.append(t, s, barra);
+          }
+        } catch {
+          el.className = "nao";
+          el.textContent = "API indisponível. Ela está rodando?";
+        }
+        b.disabled = false;
+        b.textContent = "Analisar imagem";
+      };
+    </script>
+  </body>
+</html>

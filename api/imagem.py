@@ -5,20 +5,14 @@ from io import BytesIO
 
 import torch
 from PIL import Image, UnidentifiedImageError
-from torchvision import transforms
+
+from preprocessamento import TRANSFORM_VAL, para_rgb
 
 FORMATOS_PERMITIDOS = {"JPEG", "PNG", "WEBP"}
 TAMANHO_MAXIMO_BYTES = 10 * 1024 * 1024  # 10 MB
 
-# Mesmas transformações usadas na validação do treinamento (treinar.py)
-transformacao = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    transforms.Normalize(
-        mean=[0.485, 0.456, 0.406],
-        std=[0.229, 0.224, 0.225]
-    )
-])
+# Mesmas transformações da validação (preprocessamento.py, compartilhado com o treino)
+transformacao = TRANSFORM_VAL
 
 
 class ImagemInvalidaError(Exception):
@@ -42,6 +36,8 @@ def validar_imagem(conteudo: bytes) -> Image.Image:
 
     try:
         imagem = Image.open(BytesIO(conteudo))
+    except Image.DecompressionBombError:
+        raise ImagemInvalidaError(413, "Imagem com dimensões grandes demais.")
     except UnidentifiedImageError:
         raise ImagemInvalidaError(415, "Formato não suportado. Envie uma imagem JPEG, PNG ou WebP.")
 
@@ -65,4 +61,4 @@ def preparar_imagem(imagem: Image.Image) -> torch.Tensor:
     Converte a imagem para RGB e aplica as transformações do modelo,
     retornando um tensor no formato (1, 3, 224, 224).
     """
-    return transformacao(imagem.convert("RGB")).unsqueeze(0)
+    return transformacao(para_rgb(imagem)).unsqueeze(0)

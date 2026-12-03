@@ -1,7 +1,10 @@
+import os
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, RedirectResponse
 import uvicorn
 
 # Garante que a raiz do repositório esteja no sys.path
@@ -17,7 +20,14 @@ from api.imagem import (
 )
 from api.modelo import classificar
 
+@asynccontextmanager
+async def lifespan(_app):
+    print("\n  Coleta AI pronta! Abra no navegador: http://localhost:8000\n")
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="ColetaAI API",
     description="API de inferência para classificação e validação de imagens de resíduos do projeto Coleta Certa.",
     version="0.1.0",
@@ -26,23 +36,23 @@ app = FastAPI(
 # Configuração de CORS para permitir requisições de outros serviços/front-end
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","),
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
-@app.get("/", tags=["Geral"])
+@app.get("/", include_in_schema=False)
 def read_root():
-    """
-    Rota raiz da aplicação. Retorna informações básicas sobre o status da API.
-    """
-    return {
-        "status": "online",
-        "message": "API ColetaAI está operacional.",
-        "version": "0.1.0",
-    }
+    """Abrir http://localhost:8000 leva direto para a página de teste da IA."""
+    return RedirectResponse("/demo")
+
+
+@app.get("/demo", include_in_schema=False)
+def demo():
+    """Página simples para testar a IA: escolher uma imagem e ver o resultado."""
+    return FileResponse(Path(__file__).resolve().parent / "demo.html")
 
 
 @app.get("/health", tags=["Monitoramento"])
@@ -73,13 +83,11 @@ def validar_foto(imagem: UploadFile = File(..., description="Imagem JPEG, PNG ou
     resultado = classificar(tensor)
 
     return {
-        "status": "recebida",
         "arquivo": imagem.filename,
         "formato": imagem_validada.format,
         "largura": imagem_validada.width,
         "altura": imagem_validada.height,
         "tamanho_bytes": len(conteudo),
-        "tensor": list(tensor.shape),
         **resultado,
     }
 
