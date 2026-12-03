@@ -4,24 +4,45 @@ Módulo de inteligência artificial e back-end de integração do projeto **Cole
 
 No Coleta Certa, o usuário coloca o próprio lixo do lado de fora de casa e tira uma foto. A IA verifica se a foto mostra lixo e, se for válida, a solicitação é aprovada e o coletor passa a ver o ponto no mapa. Solicitações com baixa confiança vão para revisão ou são rejeitadas, conforme os limiares de confiança configurados.
 
+## Início rápido: testar a IA no navegador
+
+Com o ambiente já configurado (veja "Configuração do ambiente") e o modelo em `models/mobilenetv3_coletacerta.pth`:
+
+1. Abra o terminal na **raiz** do projeto (`ColetaAI`, e não em `backend/`) e ative o ambiente virtual:
+
+   ```bash
+   venv\Scripts\activate
+   ```
+
+2. Inicie a API:
+
+   ```bash
+   python -m uvicorn api.main:app --reload
+   ```
+
+3. Quando o terminal mostrar `Coleta AI pronta!`, abra no navegador **http://localhost:8000**.
+4. Na página, escolha uma imagem e clique em **Analisar imagem**. O resultado mostra se a IA reconhece lixo e a confiança em porcentagem.
+
+Para parar a API, use `Ctrl+C` no terminal. O back-end Node.js **não** é necessário para esse teste.
+
 ## Tecnologias utilizadas
 
-| Tecnologia | Finalidade |
-|---|---|
-| Python 3.12+ | Linguagem principal do módulo de IA |
-| PyTorch | Treinamento e execução do modelo |
-| Torchvision | Modelos pré-treinados e transformações de imagens |
-| OpenCV | Processamento de imagens |
-| Pillow | Manipulação de imagens |
-| NumPy | Operações numéricas |
-| Matplotlib | Visualização de dados |
-| Scikit-learn | Métricas e avaliação do modelo |
-| FastAPI | API de inferência (porta 8000) |
-| Uvicorn | Servidor ASGI da API Python |
-| Node.js + Express 5 | Back-end principal e orquestração das solicitações (porta 3000) |
-| Multer + Axios | Upload em memória e comunicação HTTP entre Node.js e Python |
-| Pytest / `node --test` | Testes da API Python e da regra de decisão do back-end |
-| Jupyter | Experimentação e desenvolvimento |
+| Tecnologia             | Finalidade                                                      |
+| ---------------------- | --------------------------------------------------------------- |
+| Python 3.12+           | Linguagem principal do módulo de IA                             |
+| PyTorch                | Treinamento e execução do modelo                                |
+| Torchvision            | Modelos pré-treinados e transformações de imagens               |
+| OpenCV                 | Processamento de imagens                                        |
+| Pillow                 | Manipulação de imagens                                          |
+| NumPy                  | Operações numéricas                                             |
+| Matplotlib             | Visualização de dados                                           |
+| Scikit-learn           | Métricas e avaliação do modelo                                  |
+| FastAPI                | API de inferência (porta 8000)                                  |
+| Uvicorn                | Servidor ASGI da API Python                                     |
+| Node.js + Express 5    | Back-end principal e orquestração das solicitações (porta 3000) |
+| Multer + Axios         | Upload em memória e comunicação HTTP entre Node.js e Python     |
+| Pytest / `node --test` | Testes da API Python e da regra de decisão do back-end          |
+| Jupyter                | Experimentação e desenvolvimento                                |
 
 ## Modelo de inteligência artificial
 
@@ -34,11 +55,11 @@ O modelo realiza uma classificação binária:
 
 O back-end Node.js transforma a probabilidade da classe `valida` em três decisões:
 
-| Probabilidade de `valida` | Decisão | HTTP |
-|---|---|---|
-| `>= CONFIDENCE_THRESHOLD` (padrão 0,70) | `APROVADA` | 201 |
-| entre `REVIEW_THRESHOLD` (padrão 0,40) e o limiar de aprovação | `EM_REVISAO` | 202 |
-| `< REVIEW_THRESHOLD` | `REJEITADA` | 422 |
+| Probabilidade de `valida`                                      | Decisão      | HTTP |
+| -------------------------------------------------------------- | ------------ | ---- |
+| `>= CONFIDENCE_THRESHOLD` (padrão 0,70)                        | `APROVADA`   | 201  |
+| entre `REVIEW_THRESHOLD` (padrão 0,40) e o limiar de aprovação | `EM_REVISAO` | 202  |
+| `< REVIEW_THRESHOLD`                                           | `REJEITADA`  | 422  |
 
 Os limiares 0,70 e 0,40 são valores iniciais e ainda não foram calibrados. Use a tabela de limiares do `avaliar.py` para ajustá-los.
 
@@ -64,11 +85,11 @@ Foram utilizadas duas bases públicas:
 
 As imagens foram analisadas e classificadas manualmente conforme sua adequação ao objetivo do projeto.
 
-| Base de dados | Válidas | Inválidas | Inconclusivas | Total |
-|---|---:|---:|---:|---:|
-| TACO | 400 | 278 | 822 | 1.500 |
-| WasteInsight | 45 | 0 | 402 | 447 |
-| **Total** | **445** | **278** | **1.224** | **1.947** |
+| Base de dados | Válidas | Inválidas | Inconclusivas |     Total |
+| ------------- | ------: | --------: | ------------: | --------: |
+| TACO          |     400 |       278 |           822 |     1.500 |
+| WasteInsight  |      45 |         0 |           402 |       447 |
+| **Total**     | **445** |   **278** |     **1.224** | **1.947** |
 
 As imagens inconclusivas foram excluídas do treinamento binário. O arquivo `classificacoes_final.csv` contém os registros e é usado na preparação do conjunto. No WasteInsight, as 45 imagens válidas correspondem a 23 fotos originais (o Roboflow gera versões aumentadas); elas entram apenas no treino.
 
@@ -76,11 +97,11 @@ As imagens inconclusivas foram excluídas do treinamento binário. O arquivo `cl
 
 Os números abaixo são do modelo treinado com a **versão anterior** do pipeline (10 épocas, CPU, divisão aleatória por imagem). Os scripts atuais mudaram (veja "Treinamento do modelo"), então ao retreinar os resultados serão diferentes e esta seção deve ser atualizada.
 
-| Métrica | Resultado |
-|---|---|
-| Acurácia na validação (melhor resultado) | 92,16% |
-| Acurácia no teste | 95,05% (96 de 101) |
-| Aprovações indevidas no teste | 4 imagens inválidas classificadas como válidas |
+| Métrica                                  | Resultado                                      |
+| ---------------------------------------- | ---------------------------------------------- |
+| Acurácia na validação (melhor resultado) | 92,16%                                         |
+| Acurácia no teste                        | 95,05% (96 de 101)                             |
+| Aprovações indevidas no teste            | 4 imagens inválidas classificadas como válidas |
 
 Com apenas 101 imagens de teste, a margem de erro é grande (intervalo aproximado de 89% a 98%). Os resultados não garantem a mesma precisão em situações reais.
 
@@ -152,22 +173,22 @@ ColetaAI/
 
 ### Principais arquivos
 
-| Arquivo | Responsabilidade |
-|---|---|
-| `preprocessamento.py` | Transformações compartilhadas entre treino, avaliação, testes e API. |
-| `api/main.py` | Rotas da API Python (`/` → `/demo`, `/health`, `/demo` e `/validar-foto`). |
-| `api/imagem.py` | Valida a imagem recebida (formato, tamanho, integridade) e a converte em tensor. |
-| `api/modelo.py` | Carrega o modelo na inicialização da API e executa a inferência. |
-| `api/demo.html` | Página simples: escolher uma imagem e ver se a IA reconhece lixo. |
-| `backend/src/services/iaService.js` | Envia a imagem para a API Python e decide entre aprovada, em revisão ou rejeitada. |
-| `backend/src/services/store.js` | Salva solicitações (JSON) e fotos em `backend/data/`; detecta foto repetida por hash. |
-| `backend/src/controllers/solicitacaoController.js` | Cria, lista e marca solicitações como coletadas. |
-| `classificacoes_final.csv` | Registra a classificação das imagens usadas no projeto. |
-| `preparar_dataset.py` | Organiza as imagens e separa treino, validação e teste. |
-| `treinar.py` | Treina a MobileNetV3 Small. |
-| `avaliar.py` | Avalia o modelo no conjunto de teste (métricas, ROC-AUC, tabela de limiares e erros). |
-| `testar_imagem.py` | Classifica uma imagem individual, sem a API. |
-| `src/*.py` | Scripts auxiliares de inspeção e prévia dos datasets. |
+| Arquivo                                            | Responsabilidade                                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `preprocessamento.py`                              | Transformações compartilhadas entre treino, avaliação, testes e API.                  |
+| `api/main.py`                                      | Rotas da API Python (`/` → `/demo`, `/health`, `/demo` e `/validar-foto`).            |
+| `api/imagem.py`                                    | Valida a imagem recebida (formato, tamanho, integridade) e a converte em tensor.      |
+| `api/modelo.py`                                    | Carrega o modelo na inicialização da API e executa a inferência.                      |
+| `api/demo.html`                                    | Página simples: escolher uma imagem e ver se a IA reconhece lixo.                     |
+| `backend/src/services/iaService.js`                | Envia a imagem para a API Python e decide entre aprovada, em revisão ou rejeitada.    |
+| `backend/src/services/store.js`                    | Salva solicitações (JSON) e fotos em `backend/data/`; detecta foto repetida por hash. |
+| `backend/src/controllers/solicitacaoController.js` | Cria, lista e marca solicitações como coletadas.                                      |
+| `classificacoes_final.csv`                         | Registra a classificação das imagens usadas no projeto.                               |
+| `preparar_dataset.py`                              | Organiza as imagens e separa treino, validação e teste.                               |
+| `treinar.py`                                       | Treina a MobileNetV3 Small.                                                           |
+| `avaliar.py`                                       | Avalia o modelo no conjunto de teste (métricas, ROC-AUC, tabela de limiares e erros). |
+| `testar_imagem.py`                                 | Classifica uma imagem individual, sem a API.                                          |
+| `src/*.py`                                         | Scripts auxiliares de inspeção e prévia dos datasets.                                 |
 
 ## Configuração do ambiente
 
@@ -231,14 +252,14 @@ REVIEW_THRESHOLD=0.40
 
 ### Variáveis de ambiente
 
-| Variável | Onde | Padrão | Descrição |
-|---|---|---|---|
-| `PORT` | Node | `3000` | Porta do back-end. |
-| `IA_API_URL` | Node | `http://localhost:8000` | URL da API Python. |
-| `CONFIDENCE_THRESHOLD` | Node | `0.70` | Probabilidade mínima de `valida` para aprovar. |
-| `REVIEW_THRESHOLD` | Node | `0.40` | Abaixo disso a solicitação é rejeitada; entre os dois limiares vai para revisão. |
-| `MODEL_PATH` | Python | (vazio) | Caminho do modelo. Se vazio, procura em `models/` e depois na raiz. |
-| `CORS_ORIGINS` | Python | `http://localhost:3000` | Origens permitidas na API, separadas por vírgula. |
+| Variável               | Onde   | Padrão                  | Descrição                                                                        |
+| ---------------------- | ------ | ----------------------- | -------------------------------------------------------------------------------- |
+| `PORT`                 | Node   | `3000`                  | Porta do back-end.                                                               |
+| `IA_API_URL`           | Node   | `http://localhost:8000` | URL da API Python.                                                               |
+| `CONFIDENCE_THRESHOLD` | Node   | `0.70`                  | Probabilidade mínima de `valida` para aprovar.                                   |
+| `REVIEW_THRESHOLD`     | Node   | `0.40`                  | Abaixo disso a solicitação é rejeitada; entre os dois limiares vai para revisão. |
+| `MODEL_PATH`           | Python | (vazio)                 | Caminho do modelo. Se vazio, procura em `models/` e depois na raiz.              |
+| `CORS_ORIGINS`         | Python | `http://localhost:3000` | Origens permitidas na API, separadas por vírgula.                                |
 
 ## Executar os serviços e testar imagens
 
@@ -341,48 +362,48 @@ Quando a probabilidade de `valida` fica entre os dois limiares, o status é `EM_
 
 ### API Python (`http://localhost:8000`)
 
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/` | Redireciona para a página de teste (`/demo`). |
-| GET | `/health` | Verificação de integridade. |
-| GET | `/demo` | Página de teste da IA. |
-| POST | `/validar-foto` | Recebe uma imagem (campo multipart `imagem`), valida, classifica e retorna as probabilidades. |
+| Método | Rota            | Descrição                                                                                     |
+| ------ | --------------- | --------------------------------------------------------------------------------------------- |
+| GET    | `/`             | Redireciona para a página de teste (`/demo`).                                                 |
+| GET    | `/health`       | Verificação de integridade.                                                                   |
+| GET    | `/demo`         | Página de teste da IA.                                                                        |
+| POST   | `/validar-foto` | Recebe uma imagem (campo multipart `imagem`), valida, classifica e retorna as probabilidades. |
 
 ### Back-end Node.js (`http://localhost:3000`)
 
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/health` | Status do servidor e URL configurada da API de IA. |
-| POST | `/api/solicitacoes` | Recebe `imagem` (obrigatório) e `endereco`, `descricao`, `latitude`, `longitude` (opcionais); valida via IA e decide. |
-| GET | `/api/solicitacoes` | Lista solicitações. Por padrão, as `APROVADA`; use `?status=EM_REVISAO`, `REJEITADA` ou `COLETADA`. |
-| PATCH | `/api/solicitacoes/:id/coletar` | Marca uma solicitação aprovada como `COLETADA`. |
+| Método | Rota                            | Descrição                                                                                                             |
+| ------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/health`                       | Status do servidor e URL configurada da API de IA.                                                                    |
+| POST   | `/api/solicitacoes`             | Recebe `imagem` (obrigatório) e `endereco`, `descricao`, `latitude`, `longitude` (opcionais); valida via IA e decide. |
+| GET    | `/api/solicitacoes`             | Lista solicitações. Por padrão, as `APROVADA`; use `?status=EM_REVISAO`, `REJEITADA` ou `COLETADA`.                   |
+| PATCH  | `/api/solicitacoes/:id/coletar` | Marca uma solicitação aprovada como `COLETADA`.                                                                       |
 
 ## Respostas de erro
 
-| Situação | Código | Resposta |
-|---|---|---|
-| Arquivo vazio | 400 | Arquivo vazio. |
-| Imagem corrompida ou incompleta | 400 | Imagem corrompida ou incompleta. |
-| Imagem não enviada (Node) | 400 | É obrigatório enviar uma imagem no campo "imagem". |
-| Latitude/longitude inválidas (Node) | 400 | Latitude e longitude inválidas. |
-| Acima de 10 MB | 413 | Arquivo excede o tamanho máximo de 10 MB. |
-| Dimensões da imagem grandes demais | 413 | Imagem com dimensões grandes demais. |
-| Formato não suportado | 415 | Formato não suportado. Envie uma imagem JPEG, PNG ou WebP. |
-| Foto já enviada (Node) | 409 | Esta foto já foi enviada. Tire uma foto nova do local. |
-| Solicitação rejeitada pela IA | 422 | Solicitação rejeitada na validação automática. |
-| Solicitação a coletar não encontrada | 404 | Solicitação aprovada não encontrada. |
-| API de IA indisponível | 503 | O serviço de IA (ColetaAI) está indisponível no momento. |
+| Situação                             | Código | Resposta                                                   |
+| ------------------------------------ | ------ | ---------------------------------------------------------- |
+| Arquivo vazio                        | 400    | Arquivo vazio.                                             |
+| Imagem corrompida ou incompleta      | 400    | Imagem corrompida ou incompleta.                           |
+| Imagem não enviada (Node)            | 400    | É obrigatório enviar uma imagem no campo "imagem".         |
+| Latitude/longitude inválidas (Node)  | 400    | Latitude e longitude inválidas.                            |
+| Acima de 10 MB                       | 413    | Arquivo excede o tamanho máximo de 10 MB.                  |
+| Dimensões da imagem grandes demais   | 413    | Imagem com dimensões grandes demais.                       |
+| Formato não suportado                | 415    | Formato não suportado. Envie uma imagem JPEG, PNG ou WebP. |
+| Foto já enviada (Node)               | 409    | Esta foto já foi enviada. Tire uma foto nova do local.     |
+| Solicitação rejeitada pela IA        | 422    | Solicitação rejeitada na validação automática.             |
+| Solicitação a coletar não encontrada | 404    | Solicitação aprovada não encontrada.                       |
+| API de IA indisponível               | 503    | O serviço de IA (ColetaAI) está indisponível no momento.   |
 
 ## Problemas comuns
 
-| Erro | Causa provável |
-|---|---|
-| `FileNotFoundError ... mobilenetv3_coletacerta.pth` | O modelo não está em `models/` (nem em `MODEL_PATH`, nem na raiz). |
-| `ModuleNotFoundError: No module named 'api'` | O comando não foi executado dentro da pasta `ColetaAI`. |
-| `No module named 'torch'` (ou `fastapi`) | O ambiente virtual não está ativo ou as dependências não foram instaladas. |
-| `pip install` falha com `numpy==2.5.4` | O Python é anterior ao 3.12. Recrie o ambiente com Python 3.12 ou superior. |
-| `Cannot find module 'dotenv'` (ou outro) no Node | As dependências não foram instaladas. Rode `npm install` na pasta `backend`. |
-| Status 503 ao chamar `/api/solicitacoes` | A API Python (porta 8000) não está rodando. |
+| Erro                                                | Causa provável                                                               |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `FileNotFoundError ... mobilenetv3_coletacerta.pth` | O modelo não está em `models/` (nem em `MODEL_PATH`, nem na raiz).           |
+| `ModuleNotFoundError: No module named 'api'`        | O comando não foi executado dentro da pasta `ColetaAI`.                      |
+| `No module named 'torch'` (ou `fastapi`)            | O ambiente virtual não está ativo ou as dependências não foram instaladas.   |
+| `pip install` falha com `numpy==2.5.4`              | O Python é anterior ao 3.12. Recrie o ambiente com Python 3.12 ou superior.  |
+| `Cannot find module 'dotenv'` (ou outro) no Node    | As dependências não foram instaladas. Rode `npm install` na pasta `backend`. |
+| Status 503 ao chamar `/api/solicitacoes`            | A API Python (porta 8000) não está rodando.                                  |
 
 ## Preparação dos dados
 
@@ -406,29 +427,29 @@ O script usa as classificações para selecionar as imagens `valida` e `invalida
 
 É possível acrescentar suas próprias fotos, em `.jpg`, `.jpeg`, `.png`, `.webp` ou `.jfif`:
 
-| Pasta | Destino |
-|---|---|
-| `data/proprias/valida/` e `data/proprias/invalida/` | 80% treino, 20% validação |
+| Pasta                                                           | Destino                             |
+| --------------------------------------------------------------- | ----------------------------------- |
+| `data/proprias/valida/` e `data/proprias/invalida/`             | 80% treino, 20% validação           |
 | `data/proprias_teste/valida/` e `data/proprias_teste/invalida/` | 100% teste (nunca entram no treino) |
 
 ### Critério das imagens "válidas" do TACO
 
 No topo do `preparar_dataset.py`, a variável `TACO_VALIDA_COMO` define como tratar as imagens válidas do TACO:
 
-| Valor | Efeito |
-|---|---|
-| `"valida"` (padrão) | Mantém o critério original do projeto. |
-| `"invalida"` | Critério "lixo deixado para coleta": o TACO (lixo espalhado) vira exemplo negativo. Exige fotos próprias de sacos e lixeiras em `data/proprias/valida/` (o script exige ao menos 100 válidas no treino). |
-| `"ignorar"` | Descarta essas imagens. |
+| Valor               | Efeito                                                                                                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"valida"` (padrão) | Mantém o critério original do projeto.                                                                                                                                                                   |
+| `"invalida"`        | Critério "lixo deixado para coleta": o TACO (lixo espalhado) vira exemplo negativo. Exige fotos próprias de sacos e lixeiras em `data/proprias/valida/` (o script exige ao menos 100 válidas no treino). |
+| `"ignorar"`         | Descarta essas imagens.                                                                                                                                                                                  |
 
 Distribuição obtida na versão anterior do script (divisão aleatória por imagem):
 
-| Conjunto | Imagens |
-|---|---:|
-| Treinamento | 509 |
-| Validação | 102 |
-| Teste | 101 |
-| **Total** | **712** |
+| Conjunto    | Imagens |
+| ----------- | ------: |
+| Treinamento |     509 |
+| Validação   |     102 |
+| Teste       |     101 |
+| **Total**   | **712** |
 
 Com a divisão por blocos, as quantidades por conjunto podem variar um pouco.
 
