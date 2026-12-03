@@ -2,6 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const multer = require('multer');
+const path = require('path');
+const { UPLOAD_DIR } = require('./services/store');
 const solicitacaoRoutes = require('./routes/solicitacaoRoutes');
 
 const app = express();
@@ -19,6 +21,8 @@ app.get('/health', (req, res) => {
 });
 
 app.use('/api', solicitacaoRoutes);
+app.use('/uploads', express.static(UPLOAD_DIR));
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {

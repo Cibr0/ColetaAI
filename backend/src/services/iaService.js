@@ -1,52 +1,39 @@
 const axios = require('axios');
 
 const IA_API_URL = process.env.IA_API_URL || 'http://localhost:8000';
-const CONFIDENCE_THRESHOLD = parseFloat(process.env.CONFIDENCE_THRESHOLD || '0.70');
+// >= LIMIAR_APROVACAO: aprovada | entre os dois: revisão manual | abaixo: rejeitada
+const LIMIAR_APROVACAO = parseFloat(process.env.CONFIDENCE_THRESHOLD || '0.70');
+const LIMIAR_REVISAO = parseFloat(process.env.REVIEW_THRESHOLD || '0.40');
+
+function decidir(scoreValida) {
+  if (scoreValida >= LIMIAR_APROVACAO) return 'APROVADA';
+  if (scoreValida >= LIMIAR_REVISAO) return 'EM_REVISAO';
+  return 'REJEITADA';
+}
+
+const MOTIVOS = {
+  APROVADA: 'Lixo identificado na foto.',
+  EM_REVISAO: 'Não foi possível confirmar o lixo com segurança. A foto ficou em revisão.',
+  REJEITADA: 'A foto não parece mostrar lixo para coleta. Tire outra, mais próxima e nítida.',
+};
 
 async function analisarImagemResiduos(file) {
   const formData = new FormData();
-  const blob = new Blob([file.buffer], { type: file.mimetype });
-
-  // O campo 'imagem' deve coincidir exatamente com o endpoint /validar-foto do FastAPI
-  formData.append('imagem', blob, file.originalname);
+  formData.append('imagem', new Blob([file.buffer], { type: file.mimetype }), file.originalname);
 
   try {
-    const response = await axios.post(`${IA_API_URL}/validar-foto`, formData, {
-      timeout: 15000,
-    });
-
-    const { classificacao, probabilidades } = response.data;
-    const scoreValida = probabilidades.valida ?? 0;
-    const scoreInvalida = probabilidades.invalida ?? 0;
-
-    if (classificacao === 'valida' && scoreValida >= CONFIDENCE_THRESHOLD) {
-      return {
-        aprovada: true,
-        status: 'APROVADA',
-        motivo: 'Resíduos descartados identificados com confiança suficiente.',
-        ia: {
-          classificacao,
-          confiancaAplicada: scoreValida,
-          limiarMinimo: CONFIDENCE_THRESHOLD,
-          probabilidades,
-        },
-      };
-    }
-
-    const motivoRejeicao =
-      classificacao === 'invalida'
-        ? 'A imagem enviada não apresenta resíduos válidos para solicitação de coleta.'
-        : `Confiança insuficiente na análise (${(scoreValida * 100).toFixed(1)}%). Envie uma foto mais nítida e próxima dos resíduos.`;
-
+    const { data } = await axios.post(`${IA_API_URL}/validar-foto`, formData, { timeout: 15000 });
+    const scoreValida = data.probabilidades?.valida ?? 0;
+    const status = decidir(scoreValida);
     return {
-      aprovada: false,
-      status: 'REJEITADA',
-      motivo: motivoRejeicao,
+      status,
+      motivo: MOTIVOS[status],
       ia: {
-        classificacao,
-        confiancaAplicada: Math.max(scoreValida, scoreInvalida),
-        limiarMinimo: CONFIDENCE_THRESHOLD,
-        probabilidades,
+        classificacao: data.classificacao,
+        scoreValida,
+        limiarAprovacao: LIMIAR_APROVACAO,
+        limiarRevisao: LIMIAR_REVISAO,
+        probabilidades: data.probabilidades,
       },
     };
   } catch (error) {
@@ -55,11 +42,10 @@ async function analisarImagemResiduos(file) {
       err.statusCode = error.response.status;
       throw err;
     }
-
-    const err = new Error('O serviço de Inteligência Artificial (ColetaAI) está indisponível no momento.');
+    const err = new Error('O serviço de IA (ColetaAI) está indisponível no momento.');
     err.statusCode = 503;
     throw err;
   }
 }
 
-module.exports = { analisarImagemResiduos };
+module.exports = { analisarImagemResiduos, decidir };
